@@ -242,45 +242,6 @@ public class ConsoleApp
 
         throw new InvalidOperationException("An input option is not handled.");
     }
-
-    async Task<ConsoleState> SearchBooks()
-    {
-        string? bookTitle = null;
-        while (string.IsNullOrWhiteSpace(bookTitle))
-        {
-            Console.Write("Enter a book title to search for: ");
-            bookTitle = Console.ReadLine();
-        }
-
-        await _jsonData.EnsureDataLoaded();
-
-        var book = _jsonData.Books!.FirstOrDefault(b => string.Equals(b.Title, bookTitle, StringComparison.OrdinalIgnoreCase));
-        if (book == null)
-        {
-            Console.WriteLine($"No book found with the title \"{bookTitle}\".");
-            return ConsoleState.PatronDetails;
-        }
-
-        var bookItem = _jsonData.BookItems!.FirstOrDefault(bi => bi.BookId == book.Id);
-        if (bookItem == null)
-        {
-            Console.WriteLine($"No book item found for the title \"{book.Title}\".");
-            return ConsoleState.PatronDetails;
-        }
-
-        var loan = _jsonData.Loans!.FirstOrDefault(l => l.BookItemId == bookItem.Id && l.ReturnDate == null);
-        if (loan == null)
-        {
-            Console.WriteLine($"\"{book.Title}\" is available for loan.");
-        }
-        else
-        {
-            Console.WriteLine($"\"{book.Title}\" is on loan to another patron. The return due date is {loan.DueDate.ToString("d", CultureInfo.InvariantCulture)}.");
-        }
-
-        return ConsoleState.PatronDetails;
-    }
-
     async Task<ConsoleState> LoanDetails()
     {
         Console.WriteLine($"Book title: {selectedLoanDetails.BookItem!.Book!.Title}");
@@ -289,7 +250,7 @@ public class ConsoleApp
         Console.WriteLine($"Returned: {(selectedLoanDetails.ReturnDate != null).ToString()}");
         Console.WriteLine();
 
-        CommonActions options = CommonActions.SearchPatrons | CommonActions.Quit | CommonActions.ReturnLoanedBook | CommonActions.ExtendLoanedBook;
+        CommonActions options = CommonActions.SearchPatrons | CommonActions.Quit | CommonActions.ReturnLoanedBook | CommonActions.ExtendLoanedBook | CommonActions.SearchBooks;
         CommonActions action = ReadInputOptions(options, out int selectedLoanNumber);
 
         if (action == CommonActions.ExtendLoanedBook)
@@ -320,7 +281,50 @@ public class ConsoleApp
         {
             return ConsoleState.PatronSearch;
         }
+        else if (action == CommonActions.SearchBooks)
+        {
+            await SearchBooks();
+            return ConsoleState.LoanDetails;
+        }
 
         throw new InvalidOperationException("An input option is not handled.");
     }
+    async Task<ConsoleState> SearchBooks()
+    {
+        string bookTitle;
+        do
+        {
+            Console.Write("Enter a book title to search for: ");
+            bookTitle = Console.ReadLine() ?? string.Empty;
+        } while (string.IsNullOrWhiteSpace(bookTitle));
+
+        await _jsonData.EnsureDataLoaded();
+
+        var book = _jsonData.Books!.FirstOrDefault(b => string.Equals(b.Title, bookTitle, StringComparison.OrdinalIgnoreCase));
+        if (book == null)
+        {
+            Console.WriteLine($"No book found with the title \"{bookTitle}\".");
+            return ConsoleState.PatronDetails;
+        }
+
+        var bookItem = _jsonData.BookItems!.FirstOrDefault(bi => bi.BookId == book.Id);
+        if (bookItem == null)
+        {
+            Console.WriteLine($"No book item found for the title \"{book.Title}\".");
+            return ConsoleState.PatronDetails;
+        }
+
+        var loan = _jsonData.Loans!.FirstOrDefault(l => l.BookItemId == bookItem.Id && l.ReturnDate == null);
+        if (loan == null)
+        {
+            Console.WriteLine($"\"{book.Title}\" is available for loan.");
+        }
+        else
+        {
+            Console.WriteLine($"\"{book.Title}\" is on loan to another patron. The return due date is {loan.DueDate.ToString("d", CultureInfo.InvariantCulture)}.");
+        }
+
+        return ConsoleState.PatronDetails;
+    }
+
 }
